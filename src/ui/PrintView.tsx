@@ -11,12 +11,38 @@ import { countPieces } from '../domain/brush';
 import { legoColorName } from '../domain/legoColors';
 import { computeStack, formatHeight, type StackInfo } from '../domain/heights';
 import { HelpButton } from '../help/HelpDialog';
+import { pageHelp } from '../help/pageHelp';
+
+type Part = 'plan' | 'modules' | 'features' | 'small' | 'pieces' | 'dims';
+const PART_LABEL: Record<Part, string> = { plan: 'Picture', modules: 'Modules', features: 'Features', small: 'Markers & small items', pieces: 'Single pieces', dims: 'Dimensions' };
+type Choice = Record<Part, boolean> & { ownPage: boolean };
+const ALL: Choice = { plan: true, modules: true, features: true, small: true, pieces: true, dims: true, ownPage: false };
+const choiceKey = (id: string) => `brickwood-print-${id}`;
+/** What to print is remembered per layout on this device (a convenience: falls back to everything). */
+function loadChoice(id: string): Choice {
+  try {
+    const raw = localStorage.getItem(choiceKey(id));
+    return raw ? { ...ALL, ...(JSON.parse(raw) as Partial<Choice>) } : ALL;
+  } catch {
+    return ALL;
+  }
+}
 
 /** Printable overhead plan with module and ride lists. Print → "Save as PDF" makes a PDF. */
 export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: string; onBack: () => void }) {
   const [project, setProject] = useState<Project | null>(null);
   const [levelId, setLevelId] = useState('');
   const [error, setError] = useState('');
+  const [show, setShow] = useState<Choice>(() => loadChoice(id));
+  const toggle = (k: keyof Choice) => {
+    const next = { ...show, [k]: !show[k] };
+    setShow(next);
+    try {
+      localStorage.setItem(choiceKey(id), JSON.stringify(next));
+    } catch {
+      /* private window: just not remembered */
+    }
+  };
 
   useEffect(() => {
     repo.getProject(id).then(
@@ -58,6 +84,11 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  const has: Record<Part, boolean> = { plan: true, modules: modules.length > 0, features: rides.length > 0, small: small.length > 0, pieces: pieces.length > 0, dims: dims.length > 0 };
+  const parts = (Object.keys(PART_LABEL) as Part[]).filter((k) => has[k]);
+  const on = (k: Part) => has[k] && show[k];
+  const lists = parts.some((k) => k !== 'plan' && on(k));
+
   return (
     <div className="print-page">
       <div className="print-actions no-print">
@@ -72,8 +103,22 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
         <button type="button" className="primary" onClick={() => window.print()}>Print / Save PDF</button>
         <button type="button" onClick={() => download('png')}>Download picture (PNG)</button>
         <button type="button" onClick={() => download('svg')}>Download drawing (SVG)</button>
-        <HelpButton context="print" />
+        <HelpButton {...pageHelp('print')} />
       </div>
+      <fieldset className="print-choose no-print">
+        <legend>What to print</legend>
+        {parts.map((k) => (
+          <label key={k} className="check">
+            <input type="checkbox" checked={show[k]} onChange={() => toggle(k)} /> {PART_LABEL[k]}
+          </label>
+        ))}
+        {on('plan') && lists && (
+          <label className="check" title="The picture gets a page to itself; the lists follow on the next pages">
+            <input type="checkbox" checked={show.ownPage} onChange={() => toggle('ownPage')} /> Lists start on a new page
+          </label>
+        )}
+      </fieldset>
+      {!on('plan') && !lists && <p className="banner no-print">Nothing is ticked, so the printout would be just the title. Tick what to print above.</p>}
       <header className="print-head">
         <h1>{project.name}</h1>
         <p className="muted">
@@ -81,13 +126,18 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
           {tableSize(project)} · {modules.length} modules · {rides.length} features · printed {new Date().toLocaleDateString()}
         </p>
       </header>
-      <div className="print-plan" dangerouslySetInnerHTML={{ __html: svg }} />
-      <p className="legend print-legend">
-        <i style={{ background: MILS_COLORS['32x32'] }} /> 32×32 <i style={{ background: MILS_COLORS['16x16'] }} /> 16×16
-        <i style={{ background: MILS_COLORS['16x8'] }} /> 16×8 <i style={{ background: MILS_COLORS.custom }} /> custom
-        <i style={{ background: '#c05046' }} /> feature · positions measured from the back-left corner of the table
-      </p>
+      {on('plan') && (
+        <div className={show.ownPage && lists ? 'print-plan-page' : undefined}>
+          <div className="print-plan" dangerouslySetInnerHTML={{ __html: svg }} />
+          <p className="legend print-legend">
+            <i style={{ background: MILS_COLORS['32x32'] }} /> 32×32 <i style={{ background: MILS_COLORS['16x16'] }} /> 16×16
+            <i style={{ background: MILS_COLORS['16x8'] }} /> 16×8 <i style={{ background: MILS_COLORS.custom }} /> custom
+            <i style={{ background: '#c05046' }} /> feature · positions measured from the back-left corner of the table
+          </p>
+        </div>
+      )}
 
+      {on('modules') && (
       <section className="print-section">
         <h2>Modules</h2>
         <table className="print-table">
@@ -108,8 +158,9 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
           </tbody>
         </table>
       </section>
+      )}
 
-      {rides.length > 0 && (
+      {on('features') && (
         <section className="print-section">
           <h2>Features (left to right)</h2>
           <table className="print-table">
@@ -133,7 +184,7 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
         </section>
       )}
 
-      {small.length > 0 && (
+      {on('small') && (
         <section className="print-section">
           <h2>Markers & small items</h2>
           <table className="print-table">
@@ -155,7 +206,7 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
         </section>
       )}
 
-      {pieces.length > 0 && (
+      {on('pieces') && (
         <section className="print-section">
           <h2>Single pieces</h2>
           <table className="print-table">
@@ -178,7 +229,7 @@ export function PrintView({ repo, id, onBack }: { repo: ProjectRepository; id: s
         </section>
       )}
 
-      {dims.length > 0 && (
+      {on('dims') && (
         <section className="print-section">
           <h2>Dimensions</h2>
           <ul>

@@ -259,3 +259,24 @@ test('show checklist: tick a whole column at once; Version going offers saved ve
   await rec.getByRole('button', { name: /Untick every loaded/ }).click();
   for (const c of await loaded.all()) await expect(c).not.toBeChecked();
 });
+
+test('print page: choose what to print, and it is remembered', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Brickwood Adventure Park' }).click();
+  await ready(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Print, PDF and pictures/ }).click();
+  await expect(page.getByRole('heading', { name: 'Modules' })).toBeVisible();
+  await page.getByLabel('Modules', { exact: true }).uncheck();
+  await expect(page.getByRole('heading', { name: 'Modules' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Features/ })).toBeVisible();
+  await page.getByLabel('Lists start on a new page').check();
+  await expect(page.locator('.print-plan-page')).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByLabel('Modules', { exact: true })).not.toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Modules' })).toHaveCount(0);
+  // Help here is the new version's.
+  await page.getByRole('button', { name: 'Help' }).click();
+  await expect(page.getByRole('dialog', { name: 'Help' }).getByText(/Plan|⋯/).first()).toBeVisible();
+});

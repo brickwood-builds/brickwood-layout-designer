@@ -183,3 +183,12 @@ a.nx-menu-item { text-decoration: none; }
   .nx-page .modal .link { padding: 4px 2px; }
 }
 .check-all { font-weight: 400; }
+
+/* Print and report pages in the new look. */
+.nx-page .print-actions { position: sticky; top: 0; z-index: 5; align-items: center; margin: -16px -16px 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.nx-page .print-actions button, .nx-page .print-actions select { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.nx-page .print-actions button:hover { background: var(--info-bg); }
+.nx-page .print-actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nx-page .print-actions .help-btn { width: 36px; padding: 0; border-radius: 50%; }
+.nx-page .print-choose { background: var(--surface); }
+@media print { .nx-page .print-actions { position: static; } }

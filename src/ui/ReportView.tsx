@@ -6,6 +6,8 @@ import { overheadSvg } from './overheadSvg';
 import { tableSize, summary } from './format';
 import type { Project } from '../domain/schema';
 import type { ProjectRepository } from '../storage/repository';
+import { HelpButton } from '../help/HelpDialog';
+import { pageHelp } from '../help/pageHelp';
 
 export function ReportView({ repo, id, onBack }: { repo: ProjectRepository; id: string; onBack: () => void }) {
   const [project, setProject] = useState<Project | null>(null);
@@ -27,6 +29,7 @@ export function ReportView({ repo, id, onBack }: { repo: ProjectRepository; id: 
         <button type="button" className="primary" onClick={() => window.print()}>
           Print / Save PDF
         </button>
+        <HelpButton {...pageHelp('report-share')} />
       </div>
       <header className="print-head">
         <h1>{r.name} — display report</h1>
@@ -57,7 +60,15 @@ export function ReportView({ repo, id, onBack }: { repo: ProjectRepository; id: 
       <section className="print-section">
         <h2>Shows ({r.shows.length})</h2>
         {r.shows.length === 0 ? (
-          <p className="muted">No shows yet.</p>
+          <p className="muted">
+            No shows yet.
+            <span className="no-print">
+              {' '}
+              {project.features.exhibitions
+                ? 'Add one in Plan → Shows; when a show is done (“Show done — keep the record”), its dates, setup time, helpers and issues are listed here.'
+                : 'Switch on Shows (Plan → Choose tools…) to keep a record of each show here.'}
+            </span>
+          </p>
         ) : (
           <table className="print-table">
             <thead>
@@ -113,6 +124,13 @@ export function ReportView({ repo, id, onBack }: { repo: ProjectRepository; id: 
           </>
         )}
       </section>
+
+      {r.builds.length === 0 && project.features.builds && (
+        <section className="print-section no-print">
+          <h2>Physical builds (0)</h2>
+          <p className="muted">None yet. Right-click a real build on the plan (long-press on an iPad) and choose “Track as a physical build” — its condition, storage and repairs are then listed here.</p>
+        </section>
+      )}
 
       {r.builds.length > 0 && (
         <section className="print-section">
