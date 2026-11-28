@@ -176,3 +176,10 @@ a.nx-menu-item { text-decoration: none; }
 .nx-tool-opt input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nx-menu-snap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; font-size: 0.9rem; }
 .nx-menu-snap select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: inherit; }
+
+/* iPad: bigger tick boxes in the planning windows. */
+@media (pointer: coarse) {
+  .nx-page .modal input[type='checkbox'], .nx-page .popover input[type='checkbox'] { width: 22px; height: 22px; }
+  .nx-page .modal .link { padding: 4px 2px; }
+}
+.check-all { font-weight: 400; }

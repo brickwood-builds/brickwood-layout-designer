@@ -220,3 +220,42 @@ test('planning tools: switch on, open from the Plan menu, and the right-click sh
   await page.getByRole('menuitem', { name: 'Track as a physical build' }).click();
   await expect(page.getByRole('dialog').filter({ hasText: /PB-001/ }).first()).toBeVisible();
 });
+
+test('show checklist: tick a whole column at once; Version going offers saved versions', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Development' }).click();
+  await ready(page);
+  await page.getByRole('button', { name: '16×16' }).first().click();
+  for (const x of [10, 40]) {
+    const q = await at(page, x, 10);
+    await page.mouse.click(q.x, q.y);
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('button', { name: /Choose tools/ }).click();
+  for (const t of ['Versions', 'Shows']) await page.getByRole('switch', { name: t }).check();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Plan' }).getByRole('button', { name: /^Versions/ }).click();
+  const v = page.getByRole('dialog', { name: 'Versions' });
+  await v.getByPlaceholder(/Name, e.g./).fill('Spring show');
+  await v.getByRole('button', { name: 'Save this as a version' }).click();
+  await expect(v.getByText('Saved “Spring show”.')).toBeVisible();
+  await v.getByRole('button', { name: /Close/ }).click();
+
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Plan' }).getByRole('button', { name: /^Shows/ }).click();
+  const shows = page.getByRole('dialog', { name: 'Shows' });
+  await shows.getByPlaceholder(/Show, e.g./).fill('Club night');
+  await shows.getByRole('button', { name: 'Add show' }).click();
+  const rec = page.getByRole('dialog', { name: 'Club night' });
+  await expect(rec.locator('#show-versions option')).toHaveAttribute('value', 'Spring show');
+  await rec.getByRole('button', { name: /Tick everything as loaded/ }).click();
+  const loaded = rec.getByRole('checkbox', { name: /^Loaded:/ });
+  expect(await loaded.count()).toBe(2);
+  for (const c of await loaded.all()) await expect(c).toBeChecked();
+  await rec.getByRole('button', { name: /Untick every loaded/ }).click();
+  for (const c of await loaded.all()) await expect(c).not.toBeChecked();
+});

@@ -209,7 +209,7 @@ function EditorScreen({
       <StatusBar store={store} file={<FileStatus file={file} />} parts={<PartsListButton store={store} repo={repo} />} builds={<BuildsButton store={store} />} versions={<VersionsButton store={store} repo={repo} autosave={autosave} />} packing={<PackingButton store={store} />} shows={<ShowsButton store={store} />} setup={<SetupButton store={store} />} />
       <SetupDialog store={store} />
       <PackingDialog store={store} />
-      <ShowsDialog store={store} />
+      <ShowsDialog store={store} repo={repo} />
       <BuildsDialog store={store} repo={repo} />
     </div>
   );

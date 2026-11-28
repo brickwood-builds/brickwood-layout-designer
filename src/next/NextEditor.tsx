@@ -247,7 +247,7 @@ function Screen({ store, autosave, repo, links, registerOnSaved, onBack }: { sto
           <Zoom store={store} />
           <SetupDialog store={store} />
           <PackingDialog store={store} />
-          <ShowsDialog store={store} />
+          <ShowsDialog store={store} repo={repo} />
           <BuildsDialog store={store} repo={repo} />
           {toolCard ?? (
             details && selection.length > 0 && <DetailsCard store={store} onClose={() => setDetails(false)} />

@@ -1,6 +1,6 @@
 // Phase 5B: shows — calendar, what goes this time, packing checklist with separate
 // packed / loaded / unloaded / back-home ticks, vehicles and trips, and a record when done.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { Modal } from '../ui/Modal';
 import { STEP_LABEL, STEPS, addShow, addTrip, assignTrip, dateClashes, deleteShow, finishShow, progress, removeTrip, reopenShow, setCheck, showUnits, toggleOmit, tripLoads, tripOf, updateShow, type ShowEdit } from '../domain/shows';
@@ -8,6 +8,7 @@ import { itemName, packables } from '../domain/packing';
 import type { Show } from '../domain/schema';
 import { checklistHtml, printPage } from '../ui/labels';
 import type { EditorStore } from './store';
+import type { ProjectRepository } from '../storage/repository';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const dates = (s: Show) => (s.start === s.end ? s.start : `${s.start} – ${s.end}`);
@@ -21,13 +22,14 @@ export function ShowsButton({ store }: { store: EditorStore }) {
   );
 }
 
-export function ShowsDialog({ store }: { store: EditorStore }) {
+/** `repo`: when given, “Version going” offers the layout's saved versions. */
+export function ShowsDialog({ store, repo }: { store: EditorStore; repo?: ProjectRepository }) {
   const open = useStore(store, (s) => s.showsDialog);
   const show = useStore(store, (s) => (s.showsDialog && s.showsDialog !== 'list' ? s.project.shows.find((x) => x.id === s.showsDialog) : undefined));
   if (!open) return null;
   const close = () => store.getState().set({ showsDialog: null });
   if (open === 'list' || !show) return <ShowList store={store} onClose={close} />;
-  return <ShowRecord key={show.id} store={store} show={show} onClose={close} />;
+  return <ShowRecord key={show.id} store={store} show={show} repo={repo} onClose={close} />;
 }
 
 function ShowList({ store, onClose }: { store: EditorStore; onClose: () => void }) {
@@ -100,7 +102,20 @@ function ShowList({ store, onClose }: { store: EditorStore; onClose: () => void 
   );
 }
 
-function ShowRecord({ store, show: s, onClose }: { store: EditorStore; show: Show; onClose: () => void }) {
+function ShowRecord({ store, show: s, repo, onClose }: { store: EditorStore; show: Show; repo?: ProjectRepository; onClose: () => void }) {
+  const projectId = useStore(store, (st) => st.project.id);
+  const [versionNames, setVersionNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!repo || !store.getState().project.features.versions) return;
+    let live = true;
+    repo
+      .listVersions(projectId)
+      .then((v) => live && setVersionNames([...new Set(v.map((x) => x.name))]))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [repo, projectId, store]);
   const project = useStore(store, (st) => st.project);
   const commit = store.getState().commit;
   const edit = (change: ShowEdit) => commit((p) => updateShow(p, s.id, change));
@@ -115,7 +130,7 @@ function ShowRecord({ store, show: s, onClose }: { store: EditorStore; show: Sho
   const text = (label: string, key: 'name' | 'venue' | 'versionName', placeholder?: string) => (
     <label className="field">
       <span>{label}</span>
-      <input aria-label={label} placeholder={placeholder} defaultValue={s[key]} key={`${key}-${s[key]}`} disabled={s.done} onBlur={(e) => e.target.value.trim() !== s[key] && (key !== 'name' || e.target.value.trim()) && edit({ [key]: e.target.value.trim() })} />
+      <input aria-label={label} placeholder={placeholder} list={key === 'versionName' && versionNames.length ? 'show-versions' : undefined} defaultValue={s[key]} key={`${key}-${s[key]}`} disabled={s.done} onBlur={(e) => e.target.value.trim() !== s[key] && (key !== 'name' || e.target.value.trim()) && edit({ [key]: e.target.value.trim() })} />
     </label>
   );
 
@@ -170,7 +185,14 @@ function ShowRecord({ store, show: s, onClose }: { store: EditorStore; show: Sho
             <input type="date" aria-label="Ends" value={s.end} min={s.start} disabled={s.done} onChange={(e) => edit({ end: e.target.value })} />
           </label>
         </div>
-        {text('Version going', 'versionName', 'e.g. 2026 show — 12 ft')}
+        {text('Version going', 'versionName', versionNames.length ? 'Pick a saved version, or type' : 'e.g. 2026 show — 12 ft')}
+        {versionNames.length > 0 && (
+          <datalist id="show-versions">
+            {versionNames.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        )}
         <label className="field">
           <span>Notes (venue rules, tables provided, travel, costs, contacts)</span>
           <textarea aria-label="Show notes" rows={3} defaultValue={s.notes} key={`notes-${s.notes}`} onBlur={(e) => e.target.value !== s.notes && edit({ notes: e.target.value })} />
@@ -223,9 +245,23 @@ function ShowRecord({ store, show: s, onClose }: { store: EditorStore; show: Sho
                     <thead>
                       <tr>
                         <th>What</th>
-                        {STEPS.map((st) => (
-                          <th key={st}>{STEP_LABEL[st]}</th>
-                        ))}
+                        {STEPS.map((st) => {
+                          const all = units.every((u) => s.checklist[u.id]?.[st]);
+                          return (
+                            <th key={st}>
+                              {STEP_LABEL[st]}{' '}
+                              <button
+                                type="button"
+                                className="link small check-all"
+                                title={all ? `Untick every ${STEP_LABEL[st].toLowerCase()}` : `Tick everything as ${STEP_LABEL[st].toLowerCase()}`}
+                                aria-label={all ? `Untick every ${STEP_LABEL[st].toLowerCase()}` : `Tick everything as ${STEP_LABEL[st].toLowerCase()}`}
+                                onClick={() => commit((p) => units.reduce((q, u) => setCheck(q, s.id, u.id, st, !all), p))}
+                              >
+                                {all ? 'none' : 'all'}
+                              </button>
+                            </th>
+                          );
+                        })}
                         {s.trips.length > 0 && <th>Trip</th>}
                       </tr>
                     </thead>
