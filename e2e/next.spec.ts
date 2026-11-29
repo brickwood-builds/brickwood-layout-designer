@@ -304,3 +304,37 @@ test('a custom-size plate (48×48), then it stays in the library as a tile', asy
   expect((await st(page)).project.modules[0]).toMatchObject({ label: 'D-01' });
   await expect(page.getByRole('button', { name: /^48×48/ })).toBeVisible();
 });
+
+test('a kept measurement can be clicked on the plan to rename or delete it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Development' }).click();
+  await ready(page);
+  await page.keyboard.press('m');
+  const a = await at(page, 10, 20);
+  const b = await at(page, 60, 20);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 6 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: /Keep this dimension/ }).click();
+  await page.keyboard.press('Escape'); // back to Select
+  type D = { project: { dimensions: { id: string; label: string }[] } };
+  const dims = async () => ((await st(page)) as unknown as D).project.dimensions;
+  expect(await dims()).toHaveLength(1);
+
+  // Click on the line (a quarter of the way along).
+  const c = await at(page, 22, 20);
+  await page.mouse.click(c.x, c.y);
+  const card = page.getByRole('dialog', { name: 'Measurement' });
+  await expect(card).toBeVisible();
+  await card.getByLabel('Label').fill('Aisle');
+  await card.getByLabel('Label').press('Enter');
+  await expect.poll(async () => (await dims())[0]?.label).toBe('Aisle');
+  await card.getByRole('button', { name: 'Delete measurement' }).click();
+  await expect.poll(async () => (await dims()).length).toBe(0);
+  await expect(card).toHaveCount(0);
+  // Undo brings it back.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await dims()).length).toBe(1);
+});

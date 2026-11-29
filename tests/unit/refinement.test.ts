@@ -7,7 +7,9 @@ import {
   canDeleteLayer,
   deleteDimension,
   deleteLayer,
+  dimensionAt,
   dimensionLength,
+  renameDimension,
   moveItems,
   moveToLayer,
   updateLayer,
@@ -47,6 +49,18 @@ describe('saved dimensions', () => {
     expect(dimensionLength(d)).toBe(50);
     expect(parseProjectFile(exportProject(q)).dimensions).toEqual(q.dimensions);
     expect(deleteDimension(q, id).dimensions).toEqual([]);
+  });
+
+  it('can be found by clicking its line or its label, and renamed', () => {
+    const p = park();
+    const lv = p.levels[0]!.id;
+    const { project: q, id } = addDimension(p, { levelId: lv, x1: 0, y1: 100, x2: 40, y2: 100, label: 'Aisle' });
+    expect(dimensionAt(q, lv, 20, 101, 2)?.id).toBe(id); // on the line
+    expect(dimensionAt(q, lv, 20, 105, 2)).toBeUndefined(); // too far below
+    expect(dimensionAt(q, lv, 20, 97, 2)).toBeUndefined(); // above, no label given
+    expect(dimensionAt(q, lv, 20, 97, 2, { h: 5, w: () => 10 })?.id).toBe(id); // on its label
+    expect(dimensionAt(q, 'other-level', 20, 100, 2)).toBeUndefined();
+    expect(renameDimension(q, id, ' Fire lane ').dimensions[0]!.label).toBe('Fire lane');
   });
 });
 

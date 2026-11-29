@@ -132,6 +132,7 @@ export const NEXT_HELP_TOPICS: HelpTopic[] = [
     title: 'Measuring',
     body: [
       'Measure (ruler, or M): drag between two points; hold Shift for a straight line. The length shows on the layout and in the card. Keep this dimension saves it (with a label if you like) so it shows on the plan and printout.',
+      'To change or remove a kept measurement: with Select on, click (or tap) its dashed line or its label. A small card opens: type a new label, or Delete measurement (the Delete key works too). Undo brings it back.',
     ],
   },
   {

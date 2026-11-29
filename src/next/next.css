@@ -192,3 +192,8 @@ a.nx-menu-item { text-decoration: none; }
 .nx-page .print-actions .help-btn { width: 36px; padding: 0; border-radius: 50%; }
 .nx-page .print-choose { background: var(--surface); }
 @media print { .nx-page .print-actions { position: static; } }
+
+/* A kept measurement's card (click a measurement on the plan). */
+.nx-dim-card { position: absolute; z-index: 20; width: 260px; gap: 8px; padding: 10px 12px 12px; }
+.nx-dim-head { align-items: center; gap: 8px; }
+.nx-dim-card .nx-btn.nx-danger { justify-content: center; color: var(--danger, #b42318); }

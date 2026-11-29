@@ -491,6 +491,41 @@ export function deleteDimension(p: Project, id: string): Project {
   return { ...p, dimensions: p.dimensions.filter((d) => d.id !== id) };
 }
 
+export function renameDimension(p: Project, id: string, label: string): Project {
+  return { ...p, dimensions: p.dimensions.map((d) => (d.id === id ? { ...d, label: label.trim() } : d)) };
+}
+
+/**
+ * The kept measurement at (x, y) on a level, if any: on its line (within `tol` studs), or on its
+ * length label, which sits just above the middle of the line (`labelH` studs tall, about
+ * `labelW(d)` wide). The nearest line wins.
+ */
+export function dimensionAt(
+  p: Project,
+  levelId: string,
+  x: number,
+  y: number,
+  tol: number,
+  label?: { h: number; w: (d: Dimension) => number },
+): Dimension | undefined {
+  let best: { d: Dimension; dist: number } | undefined;
+  for (const d of p.dimensions) {
+    if (d.levelId !== levelId) continue;
+    const dx = d.x2 - d.x1;
+    const dy = d.y2 - d.y1;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - d.x1) * dx + (y - d.y1) * dy) / len2)) : 0;
+    let dist = Math.hypot(x - (d.x1 + t * dx), y - (d.y1 + t * dy));
+    if (label) {
+      const mx = (d.x1 + d.x2) / 2;
+      const my = (d.y1 + d.y2) / 2;
+      if (Math.abs(x - mx) <= label.w(d) / 2 && y <= my && y >= my - label.h) dist = 0;
+    }
+    if (dist <= tol && (!best || dist < best.dist)) best = { d, dist };
+  }
+  return best?.d;
+}
+
 export const dimensionLength = (d: Pick<Dimension, 'x1' | 'y1' | 'x2' | 'y2'>) => Math.hypot(d.x2 - d.x1, d.y2 - d.y1);
 
 /** Move a layer one step up (drawn later, on top) or down in the stacking order. */

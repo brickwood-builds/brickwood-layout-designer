@@ -17,7 +17,7 @@ import { LayersMenu } from '../editor/LayersMenu';
 import { FileStatus, LevelControls, LevelDialog, useFlushWhenHidden, useKeyboard } from '../editor/Editor';
 import { useFileSync } from '../editor/fileSync';
 import type { FileLinks } from '../storage/fileLink';
-import type { Project } from '../domain/schema';
+import type { Dimension, Project } from '../domain/schema';
 import { duplicateProject } from '../domain/project';
 import { computeStack } from '../domain/heights';
 import { cloud } from '../cloud/service';
@@ -47,13 +47,13 @@ import {
   ungroupSelection,
   zoomBy,
 } from '../editor/actions';
-import { allItems, angleOf, canEditShape, findItem, isModule, resizeModule, updateModule, updateObject, type Item } from '../domain/edits';
+import { allItems, angleOf, canEditShape, deleteDimension, dimensionAt, dimensionLength, findItem, renameDimension, isModule, resizeModule, updateModule, updateObject, type Item } from '../domain/edits';
 import { footprint, unionRect } from '../domain/geometry';
 import { groupOf, resizeObject, withCarriedItems } from '../domain/objects';
 import { checkLayout } from '../domain/validation';
 import { splitWarnings } from '../domain/objects';
 import { milsKindForSize, moduleDisplayName } from '../domain/schema';
-import { formatLength } from '../domain/units';
+import { formatLength, type DisplayUnit } from '../domain/units';
 import { LegoColorPicker } from '../ui/LegoColorPicker';
 import { toScreen, toWorld } from '../editor/view';
 import { itemAt } from '../domain/hit';
@@ -162,11 +162,33 @@ function Screen({ store, autosave, repo, links, registerOnSaved, onBack }: { sto
     if (longPress.current) clearTimeout(longPress.current.timer);
     longPress.current = null;
   };
+  /** A kept measurement that was clicked: a small card to rename or delete it. */
+  const [dim, setDim] = useState<{ id: string; x: number; y: number } | null>(null);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const dimAt = (cx: number, cy: number, r: DOMRect) => {
+    const s = store.getState();
+    if (s.mode !== 'select' || s.holding) return null;
+    const x = cx - r.left;
+    const y = cy - r.top;
+    const w = toWorld(s.view, x, y);
+    const unit = s.project.settings.displayUnit;
+    const d = dimensionAt(s.project, s.levelId, w.x, w.y, 8 / s.view.scale, {
+      h: 22 / s.view.scale,
+      w: (d) => (dimensionText(d, unit).length * 7.2 + 12) / s.view.scale,
+    });
+    return d ? { id: d.id, x, y } : null;
+  };
   const openMenu = (cx: number, cy: number, r: DOMRect) => {
     const s = store.getState();
     const x = cx - r.left;
     const y = cy - r.top;
     const world = toWorld(s.view, x, y);
+    const d = dimAt(cx, cy, r);
+    if (d) {
+      s.select([]);
+      setDim(d);
+      return;
+    }
     // Right-clicking something picks it (unless it's already part of what's selected).
     const hit = s.mode === 'select' ? itemAt(s.project, s.levelId, world.x, world.y, undefined, 6 / s.view.scale) : null;
     if (hit && !s.selection.includes(hit.id)) s.select(expandToGroups(s.project, [hit.id]));
@@ -214,7 +236,19 @@ function Screen({ store, autosave, repo, links, registerOnSaved, onBack }: { sto
         <div
           className="nx-stage"
           onContextMenu={(e) => openMenu(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())}
+          onClick={(e) => {
+            // A click (not a drag) on a kept measurement opens its card.
+            const from = downAt.current;
+            if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) return;
+            const d = dimAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+            if (d) {
+              store.getState().select([]);
+              setDim(d);
+            }
+          }}
           onPointerDown={(e) => {
+            downAt.current = { x: e.clientX, y: e.clientY };
+            if (dim) setDim(null);
             // Clicking (or tapping) what's selected brings its bar back.
             if (barFaded) {
               const st = store.getState();
@@ -239,6 +273,7 @@ function Screen({ store, autosave, repo, links, registerOnSaved, onBack }: { sto
           <Canvas store={store} />
           {menu && <ContextMenu store={store} at={menu} onClose={() => setMenu(null)} onDetails={() => setDetails(true)} onPutIn={() => setPutIn(true)} />}
           {putIn && <PutInSheet store={store} onClose={() => setPutIn(false)} />}
+          {dim && <DimensionCard key={dim.id} store={store} at={dim} onClose={() => setDim(null)} />}
           {mode === 'select' && !holding && selection.length > 0 && (
             <SelectionBar store={store} details={details} faded={barFaded && !details} onHover={keepBar} onDetails={() => setDetails(!details)} />
           )}
@@ -830,6 +865,63 @@ function Zoom({ store }: { store: EditorStore }) {
       </button>
       <button type="button" className="nx-icon-btn" onClick={() => zoomBy(store, 1.25)} aria-label="Zoom in" title="Zoom in (+)">
         <Icon name="plus" />
+      </button>
+    </div>
+  );
+}
+
+/** The words on a kept measurement, as drawn on the plan (also sizes its clickable label). */
+function dimensionText(d: Dimension, unit: DisplayUnit) {
+  const len = dimensionLength(d);
+  return `${d.label ? `${d.label}: ` : ''}${formatLength(len, unit)}${unit === 'studs' ? '' : ` (${+len.toFixed(1)} studs)`}`;
+}
+
+/** A kept measurement: rename it, or delete it (Delete key works too). */
+function DimensionCard({ store, at, onClose }: { store: EditorStore; at: { id: string; x: number; y: number }; onClose: () => void }) {
+  const d = useStore(store, (s) => s.project.dimensions.find((x) => x.id === at.id));
+  const unit = useStore(store, (s) => s.project.settings.displayUnit);
+  const viewport = useStore(store, (s) => s.viewport);
+  const remove = () => {
+    store.getState().commit((p) => deleteDimension(p, at.id));
+    onClose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select')) return;
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        store.getState().commit((p) => deleteDimension(p, at.id));
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [store, at.id, onClose]);
+  if (!d) return null;
+  const len = dimensionLength(d);
+  return (
+    <div
+      className="nx-pop nx-dim-card"
+      style={{ left: Math.min(Math.max(8, at.x - 130), viewport.width - 268), top: at.y + 16 > viewport.height - 170 ? Math.max(8, at.y - 170) : at.y + 16, right: 'auto' }}
+      role="dialog"
+      aria-label="Measurement"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="nx-row nx-dim-head">
+        <Icon name="ruler" />
+        <strong className="nx-grow">
+          {formatLength(len, unit)}
+          {unit === 'studs' ? '' : <span className="nx-muted"> · {+len.toFixed(1)} studs</span>}
+        </strong>
+        <button type="button" className="nx-icon-btn" onClick={onClose} aria-label="Close">
+          <Icon name="close" />
+        </button>
+      </div>
+      <Quick label="Label" value={d.label} onCommit={(v) => store.getState().commit((p) => renameDimension(p, d.id, v))} />
+      <button type="button" className="nx-btn nx-danger" onClick={remove}>
+        <Icon name="trash" /> Delete measurement
       </button>
     </div>
   );
