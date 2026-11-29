@@ -7,7 +7,7 @@ import { PaletteItem } from '../editor/Palette';
 import { addModuleAt, addObjectAt, placeDesignAt, type ObjectTemplate } from '../editor/actions';
 import { addShape } from '../domain/objects';
 import { designSize } from '../domain/designs';
-import { MILS_COLORS, MILS_SIZES, milsKindForSize, type Shape } from '../domain/schema';
+import { MILS_COLORS, MILS_SIZES, isBase, milsKindForSize, type Shape } from '../domain/schema';
 import { searchParts, STARTER_PARTS, COMMON_PART_KEYS } from '../domain/catalog';
 import { libraryIfLoaded, libraryTemplate, loadLibrary, searchLibrary, shownPartNo, type LibraryPart, type PartsLibrary } from '../domain/partsLibrary';
 import { lego } from '../domain/legoColors';
@@ -58,6 +58,7 @@ function Tile({ store, hold, place, title, sub, pic }: { store: EditorStore; hol
 
 export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: () => void }) {
   const [kind, setKind] = useState<Kind>('plates');
+  const [plateSize, setPlateSize] = useState(false);
   const [query, setQuery] = useState('');
   const [making, setMaking] = useState<'building' | 'item' | null>(null);
   const project = useStore(store, (s) => s.project);
@@ -80,6 +81,16 @@ export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: (
       ['32x16', '32×16', undefined],
     ] as const
   ).filter(([, label]) => match(`plate module ${label}`));
+  // Custom plate sizes already in this layout (e.g. 48×48), so they're one click away.
+  const customs = [
+    ...new Map(
+      project.modules
+        .filter((m) => m.kind === 'custom' && !isBase(m))
+        .map((m) => [`${m.width}x${m.depth}`, { width: m.width, depth: m.depth }] as const),
+    ).values(),
+  ]
+    .sort((a, b) => a.width * a.depth - b.width * b.depth)
+    .filter((c) => match(`plate module custom ${c.width}×${c.depth} ${c.width}x${c.depth}`));
   const shapes = project.shapes.filter((sh) => (sh.type === 'item' || sh.type === 'setupMarker' || sh.type === 'footprint') && match(sh.name));
   const designs = project.designs.filter((d) => match(d.name));
 
@@ -120,7 +131,7 @@ export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: (
       )}
       <p className="nx-muted nx-lib-tip">Pick one, then click (or tap) on the table for each — or drag it there.</p>
       <div className="nx-lib-scroll">
-        {show('plates') && plates.length > 0 && (
+        {show('plates') && (plates.length > 0 || customs.length > 0 || !q) && (
           <Section title="Plates (MILS)">
             {plates.map(([k, label, size]) => (
               <Tile
@@ -133,6 +144,18 @@ export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: (
                 pic={<Pic w={(size ?? MILS_SIZES[k]).width} d={(size ?? MILS_SIZES[k]).depth} color={MILS_COLORS[k]} />}
               />
             ))}
+            {customs.map((c) => (
+              <Tile
+                key={`custom:${c.width}x${c.depth}`}
+                store={store}
+                hold={{ key: `module:custom:${c.width}x${c.depth}`, label: `${c.width}×${c.depth} plate`, preview: { ...c, color: MILS_COLORS.custom } }}
+                place={(at) => addModuleAt(store, 'custom', c, at)}
+                title={`${c.width}×${c.depth}`}
+                sub="custom plate"
+                pic={<Pic w={c.width} d={c.depth} color={MILS_COLORS.custom} />}
+              />
+            ))}
+            {!q && <ActionTile icon="plus" title="Custom size…" sub="any rectangle" onClick={() => setPlateSize(true)} />}
           </Section>
         )}
         {show('buildings') && !q && (
@@ -167,6 +190,7 @@ export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: (
         )}
       </div>
       {making && <MakeDialog store={store} what={making} onClose={() => setMaking(null)} />}
+      {plateSize && <PlateSizeDialog store={store} onClose={() => setPlateSize(false)} />}
     </aside>
   );
 }
@@ -298,6 +322,52 @@ function MakeDialog({ store, what, onClose }: { store: EditorStore; what: 'build
           </button>
           <button type="submit" className="nx-btn nx-primary" disabled={!name.trim()}>
             Add
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** A MILS plate of any rectangular size (e.g. 48×48). Picked up like a tile: click where each goes. */
+function PlateSizeDialog({ store, onClose }: { store: EditorStore; onClose: () => void }) {
+  const [w, setW] = useState(48);
+  const [d, setD] = useState(48);
+  const ok = Number.isInteger(w) && Number.isInteger(d) && w > 0 && d > 0 && w <= 400 && d <= 400;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    const kind = milsKindForSize(w, d);
+    const size = { width: w, depth: d };
+    store.getState().set({
+      mode: 'select',
+      measure: null,
+      curveDraft: null,
+      holding: { key: `module:custom:${w}x${d}`, label: `${w}×${d} plate`, preview: { ...size, color: MILS_COLORS[kind] }, place: (at) => addModuleAt(store, kind, size, at) },
+    });
+    onClose();
+  };
+  return (
+    <div className="nx-scrim" onClick={onClose}>
+      <form className="nx-sheet" onSubmit={submit} onClick={(e) => e.stopPropagation()} aria-label="Custom plate size">
+        <h2>Custom plate size</h2>
+        <p className="nx-muted">Any rectangle, in studs. Custom sizes don’t get an automatic ID (A-, B-, C- are for the standard sizes): type one in Details if you use one. The size stays in the library for this layout.</p>
+        <div className="nx-row">
+          <label className="nx-field">
+            <span>Width (studs)</span>
+            <input type="number" min={1} max={400} step={1} autoFocus value={w} onChange={(e) => setW(Number(e.target.value))} />
+          </label>
+          <label className="nx-field">
+            <span>Depth (studs)</span>
+            <input type="number" min={1} max={400} step={1} value={d} onChange={(e) => setD(Number(e.target.value))} />
+          </label>
+        </div>
+        <div className="nx-row nx-end">
+          <button type="button" className="nx-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="nx-btn nx-primary" disabled={!ok}>
+            Pick it up
           </button>
         </div>
       </form>

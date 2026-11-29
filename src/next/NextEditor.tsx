@@ -719,12 +719,14 @@ function DetailsCard({ store, onClose }: { store: EditorStore; onClose: () => vo
 function QuickFields({ store, item }: { store: EditorStore; item: Item }) {
   const unit = useStore(store, (s) => s.project.settings.displayUnit);
   const commit = store.getState().commit;
-  const setName = (v: string) => commit((p) => (isModule(item) ? updateModule(p, item.id, item.label ? { label: v } : { name: v }) : updateObject(p, item.id, { name: v })));
+  // A plate is known by its ID (a plain plate with neither gets an ID box too); a building or ride by its name.
+  const byId = isModule(item) && (!!item.label || !item.name);
+  const setName = (v: string) => commit((p) => (isModule(item) ? updateModule(p, item.id, byId ? { label: v } : { name: v }) : updateObject(p, item.id, { name: v })));
   const setSize = (w: number, d: number) =>
     commit((p) => (isModule(item) ? resizeModule(p, item.id, milsKindForSize(w, d), w, d, p.settings.snap) : resizeObject(p, item.id, w, d, p.settings.snap)));
   return (
     <div className="nx-fields">
-      <Quick label={isModule(item) && item.label ? 'ID' : 'Name'} value={isModule(item) ? item.label || item.name : item.name} onCommit={setName} />
+      <Quick label={byId ? 'ID' : 'Name'} value={isModule(item) ? item.label || item.name : item.name} onCommit={setName} />
       <div className="nx-row">
         <Quick label="Width" suffix="studs" value={String(item.width)} numeric onCommit={(v) => Number(v) > 0 && setSize(Number(v), item.depth)} hint={unit === 'studs' ? undefined : formatLength(item.width, unit)} />
         <Quick label="Depth" suffix="studs" value={String(item.depth)} numeric onCommit={(v) => Number(v) > 0 && setSize(item.width, Number(v))} hint={unit === 'studs' ? undefined : formatLength(item.depth, unit)} />

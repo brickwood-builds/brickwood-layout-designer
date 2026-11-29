@@ -280,3 +280,27 @@ test('print page: choose what to print, and it is remembered', async ({ page, is
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('dialog', { name: 'Help' }).getByText(/Plan|⋯/).first()).toBeVisible();
 });
+
+test('a custom-size plate (48×48), then it stays in the library as a tile', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Development' }).click();
+  await ready(page);
+  await page.getByRole('button', { name: /Custom size/ }).click();
+  const sheet = page.getByRole('form', { name: 'Custom plate size' });
+  await expect(sheet.getByLabel('Width (studs)')).toHaveValue('48');
+  await sheet.getByRole('button', { name: 'Pick it up' }).click();
+  const q = await at(page, 30, 30);
+  await page.mouse.click(q.x, q.y);
+  await page.keyboard.press('Escape');
+  const m = (await st(page)).project.modules;
+  expect(m).toHaveLength(1);
+  expect(m[0]).toMatchObject({ width: 48 });
+  // Its own ID, typed in Details.
+  await page.mouse.click(q.x, q.y);
+  await page.getByRole('button', { name: 'Details' }).click();
+  await page.getByLabel('ID', { exact: true }).fill('D-01');
+  await page.getByLabel('ID', { exact: true }).press('Enter');
+  expect((await st(page)).project.modules[0]).toMatchObject({ label: 'D-01' });
+  await expect(page.getByRole('button', { name: /^48×48/ })).toBeVisible();
+});
