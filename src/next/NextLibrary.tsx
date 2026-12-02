@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { EditorStore } from '../editor/store';
 import { PaletteItem } from '../editor/Palette';
-import { addModuleAt, addObjectAt, placeDesignAt, type ObjectTemplate } from '../editor/actions';
+import { addModuleAt, addObjectAt, placeDesignAt, withLook, type ObjectTemplate } from '../editor/actions';
+import { usePieceLooks } from '../editor/pieceLooks';
 import { addShape } from '../domain/objects';
 import { designSize } from '../domain/designs';
 import { MILS_COLORS, MILS_SIZES, isBase, milsKindForSize, type Shape } from '../domain/schema';
@@ -95,7 +96,7 @@ export function NextLibrary({ store, onClose }: { store: EditorStore; onClose: (
   const designs = project.designs.filter((d) => match(d.name));
 
   const shapeTile = (sh: Shape) => {
-    const template: ObjectTemplate = { type: sh.type, name: sh.name, width: sh.width, depth: sh.depth, color: sh.color, round: sh.round, ...(sh.showName ? { showName: true } : {}), ...(sh.outline ? { outline: sh.outline } : {}), catalogKey: `shape:${sh.id}` };
+    const template: ObjectTemplate = { type: sh.type, name: sh.name, width: sh.width, depth: sh.depth, color: sh.color, round: sh.round, ...(sh.showName ? { showName: true } : {}), ...(sh.outline ? { outline: sh.outline } : {}), ...(sh.symbol ? { symbol: sh.symbol } : {}), catalogKey: `shape:${sh.id}` };
     return (
       <Tile
         key={sh.id}
@@ -220,6 +221,7 @@ function ActionTile({ icon, title, sub, onClick }: { icon: string; title: string
 
 /** LEGO pieces: the common ones, or a search of the whole parts list. */
 function Pieces({ store, query }: { store: EditorStore; query: string }) {
+  usePieceLooks(); // tiles show remembered shapes as soon as they are kept
   const [lib, setLib] = useState<PartsLibrary | null>(libraryIfLoaded());
   useEffect(() => {
     if (lib || !query) return;
@@ -233,6 +235,8 @@ function Pieces({ store, query }: { store: EditorStore; query: string }) {
   const more = query && lib ? searchLibrary(lib, query, 24).parts.filter((p) => !starters.some((s) => s.rbNo === p.partNo)) : [];
   const libTile = (p: LibraryPart) => {
     const t = libraryTemplate(p);
+    // Its shape, when the app knows or remembers one (a quarter round, a wedge…).
+    const shaped = withLook(t);
     return (
       <Tile
         key={p.key}
@@ -241,7 +245,7 @@ function Pieces({ store, query }: { store: EditorStore; query: string }) {
         place={(at) => addObjectAt(store, t, at)}
         title={p.name}
         sub={shownPartNo(p)}
-        pic={<Pic w={t.width} d={t.depth} color={t.color} round={t.round} />}
+        pic={<Pic w={t.width} d={t.depth} color={t.color} round={t.round} outline={shaped.outline} />}
       />
     );
   };

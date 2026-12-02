@@ -7,6 +7,7 @@ import { FileLinks, dbLinkStore } from '../storage/fileLink';
 import { LEGACY_STARTER_IDS, starterProjects } from '../starters';
 import { initCloud } from '../cloud/service';
 import { initPartLookup } from '../editor/partLookup';
+import { initPieceLooks } from '../editor/pieceLooks';
 import { PrintView } from '../ui/PrintView';
 import { ReportView } from '../ui/ReportView';
 import { NextHome } from './NextHome';
@@ -70,6 +71,7 @@ export function NextApp() {
       // OneDrive: finish a sign-in if Microsoft just sent the user back, and start syncing.
       .then(() => initCloud(repo).init().catch(() => undefined))
       .then(() => initPartLookup(repo).init().catch(() => undefined))
+      .then(() => initPieceLooks(repo).catch(() => undefined))
       .then(() => {
         setRoute(readRoute());
         setReady(true);

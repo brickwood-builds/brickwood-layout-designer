@@ -25,6 +25,9 @@ import { isStamping, paintTemplate, stampSource, stampSpacing } from './drawTool
 import { designSize, placeDesign, saveDesign } from '../domain/designs';
 import { addObject, addShapedItem, defaultItemLayerId, groupItems, ungroup, withCarriedItems, type NewObject } from '../domain/objects';
 import type { EditorStore } from './store';
+import { lookFor } from './pieceLooks';
+import { fitOutline, partNoOfKey } from '../domain/pieceLook';
+import { libraryIfLoaded } from '../domain/partsLibrary';
 import { lego } from '../domain/legoColors';
 import { fitView, toWorld, zoomAt } from './view';
 
@@ -83,6 +86,7 @@ export type ObjectTemplate = Omit<NewObject, 'levelId' | 'center' | 'findSpace'>
 /** Add an item, marker or ride at `at` (dropped there) or near the middle of the view. */
 export function addObjectAt(store: EditorStore, template: ObjectTemplate, at?: { x: number; y: number }) {
   const s = store.getState();
+  template = withLook(template);
   let id = '';
   s.commit((p) => {
     const r = addObject(
@@ -94,6 +98,21 @@ export function addObjectAt(store: EditorStore, template: ObjectTemplate, at?: {
     return r.project;
   });
   s.select([id]);
+}
+
+/**
+ * A part comes in looking like it should from above: its remembered shape or symbol, else the
+ * built-in one (wedges, quarter rounds, lamp posts…); plants and trees from the parts list get the tree symbol.
+ */
+export function withLook(template: ObjectTemplate): ObjectTemplate {
+  if (template.outline || template.symbol) return template;
+  const no = partNoOfKey(template.catalogKey);
+  if (!no) return template;
+  const look = lookFor(no);
+  const outline = look?.outline ? fitOutline(look.outline, template.width, template.depth) : undefined;
+  const lib = libraryIfLoaded();
+  const symbol = look?.symbol ?? ((lib?.byBl.get(no) ?? lib?.byNo.get(no))?.category === 'Plants and trees' ? 'tree' : undefined);
+  return { ...template, ...(outline ? { outline } : {}), ...(symbol ? { symbol } : {}) };
 }
 
 export function groupSelection(store: EditorStore) {

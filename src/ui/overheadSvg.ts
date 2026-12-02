@@ -105,6 +105,7 @@ export function overheadSvg(project: Project, opts: SvgOptions = {}): string {
         out.push(`<text class="pv-name" x="${n(r.x + r.width / 2)}" y="${n(r.y + r.depth / 2)}" font-size="${n(fitText(i.name, r.width, r.depth, 6))}">${esc(i.name)}</text>`);
       }
     }
+    if (!isModule(i) && i.symbol) out.push(symbolSvg(i.symbol, r, i.color));
     if (opts.itemLabels && !isModule(i) && (i.type === 'setupMarker' || i.type === 'item') && i.name) {
       out.push(`<text class="pv-name" x="${n(r.x + r.width / 2)}" y="${n(r.y - 0.6)}" font-size="1.6">${esc(i.name)}</text>`);
     } else if (opts.labels && !isModule(i) && i.showName && i.name) {
@@ -139,4 +140,31 @@ export async function svgToPng(svg: string): Promise<Blob> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** A top-down symbol over a thing (the same look as on screen): a lamp post with its light, a tree crown. */
+function symbolSvg(symbol: string, r: { x: number; y: number; width: number; depth: number }, color: string): string {
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.depth / 2;
+  const size = Math.min(r.width, r.depth);
+  if (symbol === 'lamp') {
+    return (
+      `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(size * 1.6)}" fill="#ffd65a" fill-opacity="0.22"/>` +
+      `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(size * 0.42)}" fill="#2f3438" stroke="#000" stroke-opacity="0.55" stroke-width="${n(size * 0.06)}"/>` +
+      `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(size * 0.24)}" fill="#fff1b8" stroke="#000" stroke-opacity="0.55" stroke-width="${n(size * 0.06)}"/>`
+    );
+  }
+  if (symbol === 'tree') {
+    const R = size / 2;
+    const lobes = Array.from({ length: 8 }, (_, k) => {
+      const a = (k / 8) * Math.PI * 2;
+      return `<circle cx="${n(cx + Math.cos(a) * R * 0.58)}" cy="${n(cy + Math.sin(a) * R * 0.58)}" r="${n(R * 0.42)}"/>`;
+    }).join('');
+    return (
+      `<g fill="${color}" stroke="#000" stroke-opacity="0.35" stroke-width="${n(Math.max(0.06, R * 0.05))}">${lobes}</g>` +
+      `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(R * 0.6)}" fill="${color}"/>` +
+      `<circle cx="${n(cx - R * 0.18)}" cy="${n(cy - R * 0.18)}" r="${n(R * 0.38)}" fill="#fff" fill-opacity="0.16"/>`
+    );
+  }
+  return '';
 }

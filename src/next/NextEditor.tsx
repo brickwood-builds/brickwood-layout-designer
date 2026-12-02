@@ -29,6 +29,7 @@ import { PackingDialog } from '../editor/Packing';
 import { ShowsDialog } from '../editor/Shows';
 import { SetupDialog } from '../editor/Setup';
 import { shareReadOnlyView } from '../editor/OptionsMenu';
+import { RememberLook, SymbolField } from './NextLook';
 import { PlanMenu, PutInSheet, ToolsSheet, packable, type PlanTool } from './NextPlan';
 import { buildOfItem, createBuild, suggestedName } from '../domain/builds';
 import { containerOf } from '../domain/packing';
@@ -737,11 +738,22 @@ function DetailsCard({ store, onClose }: { store: EditorStore; onClose: () => vo
       </div>
       {all || !item ? (
         <div className="nx-all">
+          {!item && (
+            <div className="nx-fields">
+              <SymbolField store={store} ids={selection} />
+            </div>
+          )}
           <Properties store={store} />
         </div>
       ) : (
         <>
           <QuickFields key={item.id} store={store} item={item} />
+          {!isModule(item) && (
+            <div className="nx-fields nx-look-fields">
+              <SymbolField store={store} ids={[item.id]} />
+              <RememberLook store={store} item={item} />
+            </div>
+          )}
           <button type="button" className="nx-link" onClick={() => setAll(true)}>
             All details…
           </button>

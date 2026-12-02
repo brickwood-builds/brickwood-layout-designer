@@ -197,3 +197,7 @@ a.nx-menu-item { text-decoration: none; }
 .nx-dim-card { position: absolute; z-index: 20; width: 260px; gap: 8px; padding: 10px 12px 12px; }
 .nx-dim-head { align-items: center; gap: 8px; }
 .nx-dim-card .nx-btn.nx-danger { justify-content: center; color: var(--danger, #b42318); }
+.nx-look { display: flex; flex-direction: column; gap: 6px; }
+.nx-look .nx-btn { justify-content: center; white-space: normal; height: auto; min-height: 34px; padding: 6px 10px; }
+.nx-look p { margin: 0; }
+.nx-look-fields { padding-top: 0; }

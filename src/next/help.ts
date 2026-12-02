@@ -105,6 +105,9 @@ export const NEXT_HELP_TOPICS: HelpTopic[] = [
       'A shape you’ve just drawn starts out ready to edit: drag a round corner to move it, drag a + in the middle of a side to add a corner, double-click a corner to remove it. Each change is one Undo; Escape when done.',
       'To edit a shape later — or give a plain building a notch — select it and click Edit shape on the bar above it.',
       'A drawn item goes in Items so you can place more of the same shape. A building in the notch of an L doesn’t count as overlapping it.',
+      'Some pieces come in with their real shape already: quarter rounds, round corners, half circles and the corner plates (6106, 2420). Jumpers show their one stud, and tiles hide the studs under them.',
+      'Give a piece its own look once, and every new one of that part comes in the same way, in all your layouts (it syncs with OneDrive): edit its shape or pick what it Shows as in Details, then Use this look for every… Forget it the same way.',
+      'Shows as: draw a piece, item or drawn shape from above as a Street lamp or a Tree. Select several first to change them all at once. Lamp posts 2039 and 11062 come in as lamps.',
     ],
   },
   {

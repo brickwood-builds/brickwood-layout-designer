@@ -7,6 +7,7 @@ import { openDb } from './storage/db';
 import { ProjectRepository } from './storage/repository';
 import { initCloud } from './cloud/service';
 import { initPartLookup } from './editor/partLookup';
+import { initPieceLooks } from './editor/pieceLooks';
 import { FileLinks, dbLinkStore } from './storage/fileLink';
 import { LEGACY_STARTER_IDS, starterProjects } from './starters';
 
@@ -37,6 +38,7 @@ export function App() {
       .then(() => initCloud(repo).init().catch(() => undefined))
       // Rebrickable lookup: the key and the parts looked up before (for offline use).
       .then(() => initPartLookup(repo).init().catch(() => undefined))
+      .then(() => initPieceLooks(repo).catch(() => undefined))
       .then(() => {
         setRoute(readRoute());
         setReady(true);

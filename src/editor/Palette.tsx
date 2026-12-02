@@ -189,7 +189,7 @@ export function Palette({ store }: { store: EditorStore }) {
   const userItems = shapes.filter((sh) => sh.type === 'item' || sh.type === 'footprint');
 
   const shapeEntry = (sh: Shape) => {
-    const template: ObjectTemplate = { type: sh.type, name: sh.name, width: sh.width, depth: sh.depth, color: sh.color, round: sh.round, ...(sh.showName ? { showName: true } : {}), ...(sh.outline ? { outline: sh.outline } : {}), catalogKey: `shape:${sh.id}` };
+    const template: ObjectTemplate = { type: sh.type, name: sh.name, width: sh.width, depth: sh.depth, color: sh.color, round: sh.round, ...(sh.showName ? { showName: true } : {}), ...(sh.outline ? { outline: sh.outline } : {}), ...(sh.symbol ? { symbol: sh.symbol } : {}), catalogKey: `shape:${sh.id}` };
     return (
       <div className="shape-row" key={sh.id}>
         <PaletteItem store={store} hold={{ key: `shape:${sh.id}`, label: sh.name, preview: { width: sh.width, depth: sh.depth, color: sh.color, round: sh.round } }} title={`${sh.name} (${sh.width}×${sh.depth} studs, ${legoColorName(sh.color) ?? 'custom colour'})`} place={(at) => addObjectAt(store, template, at)}>

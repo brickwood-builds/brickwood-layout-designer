@@ -13,6 +13,7 @@ import { SpatialIndex } from '../domain/spatial';
 import { MILS_COLORS, isBase, moduleDisplayName, type Project } from '../domain/schema';
 import { DEFAULT_PLATE_COLOR } from '../domain/legoColors';
 import { partByKey } from '../domain/catalog';
+import { isTile, studLayout } from '../domain/pieceLook';
 import { hasZone, zoneRect } from '../domain/zones';
 import { STUDS_PER_INCH, formatLength, type DisplayUnit } from '../domain/units';
 import { dimensionLength } from '../domain/edits';
@@ -603,6 +604,7 @@ export function Canvas({ store }: { store: EditorStore }) {
               <Grid view={view} viewport={viewport} />
               <Items items={baseItems} dx={0} dy={0} selected={selectedSet} problems={EMPTY} editable={editable} plateColors={plateColors} />
               {studsVisible && <Studs items={baseItems} view={view} viewport={viewport} />}
+              <Symbols items={baseItems} />
               {shading && <HeightShading items={baseItems} stack={shading.stack} max={shading.max} />}
               {showLabels && <Labels items={baseItems} dx={0} dy={0} zoom={labelZoom} builtOn={builtOn} />}
               {showLabels && <ItemNames items={baseItems} dx={0} dy={0} zoom={labelZoom} />}
@@ -981,12 +983,15 @@ const Rulers = memo(function Rulers({ view, viewport, unit }: { view: View; view
   );
 });
 
-/** Studs on plates (and on bricks/plates placed as items), only for what's on screen. */
+/**
+ * Studs on plates and pieces, only for what's on screen. Drawn in stacking order on a layer of
+ * their own: each thing first hides the studs of whatever is under it (a tile on a plate covers
+ * the plate's studs), then adds its own. Jumpers get one stud in the middle; tiles a faint edge.
+ */
 const Studs = memo(function Studs({ items, view, viewport }: { items: Item[]; view: View; viewport: { width: number; height: number } }) {
   const a = toWorld(view, 0, 0);
   const b = toWorld(view, viewport.width, viewport.height);
   const visible = items.filter((i) => {
-    if (!hasStuds(i)) return false;
     const r = footprint(i);
     return r.x < b.x && r.x + r.width > a.x && r.y < b.y && r.y + r.depth > a.y;
   });
@@ -998,21 +1003,132 @@ const Studs = memo(function Studs({ items, view, viewport }: { items: Item[]; vi
       perfectDrawEnabled={false}
       sceneFunc={(ctx) => {
         const c = ctx._context;
-        const pattern = c.createPattern(studTile(px), 'repeat');
+        const o = studLayer(c.canvas.width, c.canvas.height);
+        o.setTransform(1, 0, 0, 1, 0, 0);
+        o.clearRect(0, 0, o.canvas.width, o.canvas.height);
+        o.setTransform(c.getTransform());
+        const tile = studTile(px);
+        const pattern = o.createPattern(tile, 'repeat');
         if (!pattern) return;
         for (const i of visible) {
           const r = footprint(i);
-          // Studs line up with the piece: turned with it when it's tilted.
-          const b = baseRect(i);
-          const m = i.tilt ? new DOMMatrix().translate(b.x + b.width / 2, b.y + b.depth / 2).rotate(i.tilt).translate(-b.width / 2, -b.depth / 2) : new DOMMatrix().translate(b.x, b.y);
-          pattern.setTransform(m.scale(1 / px));
-          c.fillStyle = pattern;
-          fillShape(c, i, r);
+          // Whatever sits on top hides the studs underneath it.
+          o.globalCompositeOperation = 'destination-out';
+          o.fillStyle = '#000';
+          shapePath(o, i, r);
+          o.fill();
+          o.globalCompositeOperation = 'source-over';
+          const layout = studLayout(i, isModule(i) ? undefined : partByKey(i.catalogKey)?.studs);
+          const base = baseRect(i);
+          if (layout === 'grid') {
+            // Studs line up with the piece: turned with it when it's tilted.
+            const m = i.tilt ? new DOMMatrix().translate(base.x + base.width / 2, base.y + base.depth / 2).rotate(i.tilt).translate(-base.width / 2, -base.depth / 2) : new DOMMatrix().translate(base.x, base.y);
+            pattern.setTransform(m.scale(1 / px));
+            o.fillStyle = pattern;
+            shapePath(o, i, r);
+            o.fill();
+          } else if (layout === 'centre') {
+            o.drawImage(tile, base.x + base.width / 2 - 0.5, base.y + base.depth / 2 - 0.5, 1, 1);
+          }
+          if (isTile(i)) {
+            // A faint lighter edge just inside the tile.
+            o.save();
+            shapePath(o, i, r);
+            o.clip();
+            o.lineWidth = 3 / view.scale;
+            o.strokeStyle = 'rgba(255,255,255,0.5)';
+            shapePath(o, i, r);
+            o.stroke();
+            o.restore();
+          }
         }
+        c.save();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.drawImage(o.canvas, 0, 0);
+        c.restore();
       }}
     />
   );
 });
+
+/** Top-down symbols (a lamp post, a tree) over the things set to show one, at any zoom. */
+const Symbols = memo(function Symbols({ items }: { items: Item[] }) {
+  const marked = items.filter((i) => !isModule(i) && i.symbol);
+  if (!marked.length) return null;
+  return (
+    <Shape
+      listening={false}
+      perfectDrawEnabled={false}
+      sceneFunc={(ctx) => {
+        const c = ctx._context;
+        for (const i of marked) if (!isModule(i)) drawSymbol(c, i.symbol!, footprint(i), i.color);
+      }}
+    />
+  );
+});
+
+/** Draw a symbol filling a footprint (studs). */
+function drawSymbol(c: CanvasRenderingContext2D, symbol: string, r: R, color: string) {
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.depth / 2;
+  const size = Math.min(r.width, r.depth);
+  c.save();
+  if (symbol === 'lamp') {
+    // A soft pool of light, the post's top, and the lamp.
+    const glow = c.createRadialGradient(cx, cy, 0, cx, cy, size * 1.6);
+    glow.addColorStop(0, 'rgba(255, 214, 90, 0.5)');
+    glow.addColorStop(1, 'rgba(255, 214, 90, 0)');
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(cx, cy, size * 1.6, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = size * 0.06;
+    c.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    c.fillStyle = '#2f3438';
+    c.beginPath();
+    c.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#fff1b8';
+    c.beginPath();
+    c.arc(cx, cy, size * 0.24, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  } else if (symbol === 'tree') {
+    // A leafy crown: overlapping lobes around the middle, darker edges, a lighter top.
+    const R = size / 2;
+    const lobes = 8;
+    c.fillStyle = color;
+    c.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    c.lineWidth = Math.max(0.06, R * 0.05);
+    for (let k = 0; k < lobes; k++) {
+      const a = (k / lobes) * Math.PI * 2;
+      c.beginPath();
+      c.arc(cx + Math.cos(a) * R * 0.58, cy + Math.sin(a) * R * 0.58, R * 0.42, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(cx, cy, R * 0.6, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    c.beginPath();
+    c.arc(cx - R * 0.18, cy - R * 0.18, R * 0.38, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+let studCanvas: HTMLCanvasElement | null = null;
+/** The (reused) offscreen canvas studs are drawn on, the size of the layout canvas. */
+function studLayer(w: number, h: number): CanvasRenderingContext2D {
+  if (!studCanvas) studCanvas = document.createElement('canvas');
+  if (studCanvas.width !== w || studCanvas.height !== h) {
+    studCanvas.width = w;
+    studCanvas.height = h;
+  }
+  return studCanvas.getContext('2d')!;
+}
 
 /** What is held, following the mouse: where the next click would put it. */
 function HoldGhost({ store, preview }: { store: EditorStore; preview: NonNullable<EditorState['holding']>['preview'] & object }) {
@@ -1030,12 +1146,19 @@ function HoldGhost({ store, preview }: { store: EditorStore; preview: NonNullabl
 }
 
 /** Fill an item's box, or its outline when it is a shaped feature. */
-function fillShape(c: CanvasRenderingContext2D, i: Item, r: R) {
-  const pts = outlineOnTable(i);
-  if (!pts) return c.fillRect(r.x, r.y, r.width, r.depth);
+/** The outline of a thing as a canvas path: its drawn shape, a circle when round, else its box. */
+function shapePath(c: CanvasRenderingContext2D, i: Item, r: R) {
   c.beginPath();
-  pts.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
-  c.closePath();
+  const pts = outlineOnTable(i);
+  if (pts) {
+    pts.forEach((q, k) => (k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
+    c.closePath();
+  } else if (!isModule(i) && i.round) c.ellipse(r.x + r.width / 2, r.y + r.depth / 2, r.width / 2, r.depth / 2, 0, 0, Math.PI * 2);
+  else c.rect(r.x, r.y, r.width, r.depth);
+}
+
+function fillShape(c: CanvasRenderingContext2D, i: Item, r: R) {
+  shapePath(c, i, r);
   c.fill();
 }
 
@@ -1058,15 +1181,6 @@ function studTile(px: number): HTMLCanvasElement {
     studTiles.set(px, tile);
   }
   return tile;
-}
-
-/** Plates (features too: they're built on a MILS plate), single pieces (not tiles) and marker bricks show studs; small items don't. */
-function hasStuds(i: Item): boolean {
-  if (isModule(i)) return true;
-  if (i.smooth) return false;
-  const part = partByKey(i.catalogKey);
-  if (part) return part.studs;
-  return i.type === 'setupMarker' || i.type === 'piece';
 }
 
 function moduleFill(m: Extract<Item, { kind: unknown }>, plateColors: boolean): string {

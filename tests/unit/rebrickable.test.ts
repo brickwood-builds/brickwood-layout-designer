@@ -6,7 +6,7 @@ import { createProject } from '../../src/domain/project';
 import { exportProject } from '../../src/domain/exchange';
 import { MemoryDrive } from '../../src/cloud/drive';
 import { SyncEngine } from '../../src/cloud/sync';
-import { SETTINGS_PATH, getAppSettings, setRebrickableKey, syncAppSettings } from '../../src/cloud/appSettings';
+import { SETTINGS_PATH, getAppSettings, setPieceLook, setRebrickableKey, syncAppSettings } from '../../src/cloud/appSettings';
 import { MIN_GAP_MS, RebrickableClient, RebrickableError, partNumbersIn, toLibraryPart, type RbPart } from '../../src/cloud/rebrickable';
 import { PartLookup } from '../../src/editor/partLookup';
 import { shownPartNo } from '../../src/domain/partsLibrary';
@@ -179,6 +179,32 @@ describe('The Rebrickable key syncs through a small OneDrive settings file', () 
     expect(await syncAppSettings(ipad, drive)).toBe('sent');
     expect(await syncAppSettings(pc, drive)).toBe('taken');
     expect((await getAppSettings(pc)).rebrickableKey).toBe(KEY);
+  });
+
+  it('remembered piece shapes and symbols from both devices end up on both; forgetting one reaches the other', async () => {
+    const drive = new MemoryDrive();
+    const pc = repo();
+    const ipad = repo();
+    const wedge = [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 0, y: 6 }];
+    await setRebrickableKey(pc, KEY, '2026-12-01T09:00:00.000Z');
+    await setPieceLook(pc, '6106', { outline: wedge }, '2026-12-01T10:00:00.000Z');
+    await setPieceLook(ipad, '2039', { symbol: 'lamp' }, '2026-12-01T11:00:00.000Z');
+    await syncAppSettings(pc, drive);
+    await syncAppSettings(ipad, drive);
+    await syncAppSettings(pc, drive);
+    for (const r of [pc, ipad]) {
+      const s = await getAppSettings(r);
+      expect(s.rebrickableKey).toBe(KEY);
+      expect(s.pieceLooks?.['6106']?.outline).toEqual(wedge);
+      expect(s.pieceLooks?.['2039']?.symbol).toBe('lamp');
+    }
+    await setPieceLook(ipad, '6106', null, '2026-12-01T12:00:00.000Z');
+    await syncAppSettings(ipad, drive);
+    await syncAppSettings(pc, drive);
+    expect((await getAppSettings(pc)).pieceLooks?.['6106']?.forgotten).toBe(true);
+    // Nothing more to do on either side.
+    expect(await syncAppSettings(pc, drive)).toBeNull();
+    expect(await syncAppSettings(ipad, drive)).toBeNull();
   });
 
   it('works without OneDrive: the key is kept on the device', async () => {

@@ -120,6 +120,8 @@ export const CanvasObjectSchema = z.object({
   /** Ride power, kept for later power/packing planning. */
   powerVolts: z.number().positive().optional(),
   outline,
+  /** A top-down symbol drawn over it (see domain/pieceLook.ts SYMBOLS), e.g. "lamp", "tree". */
+  symbol: z.string().optional(),
   ...clearance,
 });
 
@@ -154,6 +156,8 @@ export const ShapeSchema = z.object({
   showName: z.boolean().optional(),
   /** A small item drawn corner by corner: its outline (as on CanvasObject). */
   outline,
+  /** Its top-down symbol (as on CanvasObject). */
+  symbol: z.string().optional(),
 });
 
 /**

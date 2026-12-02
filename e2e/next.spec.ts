@@ -338,3 +338,83 @@ test('a kept measurement can be clicked on the plan to rename or delete it', asy
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await dims()).length).toBe(1);
 });
+
+test('pieces come in looking right; tree symbols on several at once; a remembered look', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Development' }).click();
+  await ready(page);
+  type O = { project: { objects: { id: string; name: string; catalogKey?: string; outline?: unknown[]; symbol?: string }[]; shapes: { name: string; symbol?: string }[] } };
+  const objs = async () => ((await st(page)) as unknown as O).project.objects;
+  const search = page.getByPlaceholder(/Search/);
+  const place = async (q: string, name: RegExp, x: number, y: number) => {
+    await search.fill(q);
+    await page.getByRole('button', { name }).first().click();
+    const p = await at(page, x, y);
+    await page.mouse.click(p.x, p.y);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  };
+
+  // A quarter round tile is shaped; a lamp post shows as a lamp.
+  await place('25269', /Quarter/, 4, 4);
+  expect((await objs()).find((o) => o.catalogKey?.endsWith('25269'))?.outline?.length).toBeGreaterThan(3);
+  await place('2039', /Lamp Post/, 10, 4);
+  expect((await objs()).find((o) => o.catalogKey?.endsWith('2039'))?.symbol).toBe('lamp');
+
+  // Two tree circles made from one item: select both, show them as trees.
+  await search.fill('');
+  await page.getByRole('tab', { name: 'Items' }).click();
+  await page.getByRole('button', { name: /New item/ }).click();
+  const sheet = page.getByRole('form', { name: 'New item' });
+  await sheet.getByLabel('Name').fill('Big tree');
+  await sheet.getByLabel('Width (studs)').fill('8');
+  await sheet.getByLabel('Depth (studs)').fill('8');
+  await sheet.getByLabel(/Round/).check();
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Big tree/ }).click();
+  const t2 = await at(page, 40, 20);
+  await page.mouse.click(t2.x, t2.y);
+  await page.keyboard.press('Escape');
+  const trees = (await objs()).filter((o) => o.name === 'Big tree');
+  expect(trees).toHaveLength(2);
+  await page.keyboard.press('Escape');
+  for (const [i, t] of trees.entries()) {
+    const o = (await st(page)) as unknown as { project: { objects: { id: string; x: number; y: number; width: number }[] } };
+    const it = o.project.objects.find((x) => x.id === t.id)!;
+    const q = await at(page, it.x + it.width / 2, it.y + it.width / 2);
+    if (i) await page.keyboard.down('Shift');
+    await page.mouse.click(q.x, q.y);
+    if (i) await page.keyboard.up('Shift');
+  }
+  await page.getByRole('button', { name: 'Details' }).click();
+  await page.getByLabel('Shows as').selectOption('tree');
+  await expect.poll(async () => (await objs()).filter((o) => o.name === 'Big tree' && o.symbol === 'tree').length).toBe(2);
+  // The item itself remembers it, so the next one is a tree too.
+  expect(((await st(page)) as unknown as O).project.shapes.find((s) => s.name === 'Big tree')?.symbol).toBe('tree');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.keyboard.press('Escape');
+
+  // Remember a look for a part: a 2×2 plate shown as a lamp, for every 3022.
+  await place('3022', /^Plate 2×2/, 4, 20);
+  const plate = (await objs()).find((o) => o.name === 'Plate 2×2')!;
+  const pq = await at(page, 4, 20);
+  await page.mouse.click(pq.x, pq.y);
+  await page.getByRole('button', { name: 'Details' }).click();
+  await page.getByLabel('Shows as').selectOption('lamp');
+  await page.getByRole('button', { name: 'Use this look for every 3022' }).click();
+  await expect(page.getByText(/Every 3022 comes in like this/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.keyboard.press('Escape');
+  await place('3022', /^Plate 2×2/, 10, 20);
+  expect((await objs()).find((o) => o.name === 'Plate 2×2' && o.id !== plate.id)?.symbol).toBe('lamp');
+  // Forget it: the next one is plain again.
+  await page.mouse.click(pq.x, pq.y);
+  await page.getByRole('button', { name: 'Details' }).click();
+  await page.getByRole('button', { name: 'Forget' }).click();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.keyboard.press('Escape');
+  await place('3022', /^Plate 2×2/, 16, 20);
+  expect((await objs()).filter((o) => o.name === 'Plate 2×2' && !o.symbol)).toHaveLength(1);
+});

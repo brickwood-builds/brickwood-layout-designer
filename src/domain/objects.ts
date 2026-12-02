@@ -22,6 +22,8 @@ export interface NewObject {
   /** Drawn corner by corner: its outline within width × depth (see domain/outline.ts). */
   outline?: { x: number; y: number }[];
   markerKind?: string;
+  /** Top-down symbol (lamp, tree…). */
+  symbol?: string;
   catalogKey?: string;
   /** Height in plates, when the part says (catalog parts). */
   heightPlates?: number;
@@ -64,6 +66,7 @@ export function addObject(p: Project, spec: NewObject, mode: SnapMode): { projec
     ...(spec.showName ? { showName: true } : {}),
     ...(spec.outline ? { outline: spec.outline.map((q) => ({ ...q })) } : {}),
     ...(spec.markerKind ? { markerKind: spec.markerKind } : {}),
+    ...(spec.symbol ? { symbol: spec.symbol } : {}),
     ...(spec.catalogKey ? { catalogKey: spec.catalogKey } : {}),
     ...(spec.heightPlates !== undefined ? { heightPlates: spec.heightPlates } : {}),
   };
