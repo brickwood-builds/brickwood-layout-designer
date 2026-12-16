@@ -820,7 +820,7 @@ function Dock({ store }: { store: EditorStore }) {
   };
   const tools: [string, string, boolean, () => void][] = [
     ['cursor', 'Select (V)', mode === 'select', () => s.set({ mode: 'select', measure: null })],
-    ['hand', 'Move the view (H, or drag empty table)', mode === 'pan', () => s.set({ mode: 'pan', measure: null })],
+    ['hand', 'Move the view (H, or hold Space and drag)', mode === 'pan', () => s.set({ mode: 'pan', measure: null })],
     ['pencil', 'Draw pieces, e.g. a walkway (B)', mode === 'draw' && !erase, () => draw(false)],
     ['eraser', 'Erase pieces and items (E)', mode === 'draw' && erase, () => draw(true)],
     ['ruler', 'Measure (M)', mode === 'measure', () => s.set({ mode: 'measure' })],

@@ -22,9 +22,9 @@ test('drag a box to select; small pieces are easy to pick; panel and tool hint f
   // Nothing selected: no panel; the status bar says what a click does.
   await expect(panel).toHaveCount(0);
   await expect(hint).toContainText('Select');
-  await expect(hint).toContainText('drag empty table to move the view');
+  await expect(hint).toContainText('hold Space and drag to move the view');
 
-  // Dragging an empty part of the table (nothing under the pointer) moves the view.
+  // Dragging an empty part of the table (nothing under the pointer) draws a box; the view stays.
   const v0 = (await st(page)).view;
   const empty = await at(page, -6, -6);
   await page.mouse.move(empty.x, empty.y);
@@ -32,7 +32,7 @@ test('drag a box to select; small pieces are easy to pick; panel and tool hint f
   await page.mouse.move(empty.x + 60, empty.y + 30, { steps: 6 });
   await page.mouse.up();
   const v1 = (await st(page)).view;
-  expect(v1.x - v0.x).toBeCloseTo(60, 0);
+  expect(v1.x).toBe(v0.x);
   expect((await st(page)).selection).toEqual([]);
 
   // Dragging over plates draws a box (here starting on A-02, above B-02): it picks what's fully inside,

@@ -73,7 +73,7 @@ export const NEXT_HELP_TOPICS: HelpTopic[] = [
       '• To select several, drag a box around them — you can start the box on top of plates. It picks what’s fully inside.',
       '• To move something, select it, then drag it. The four-arrow pointer shows when a drag will move what’s selected. Things sitting on a plate move with it.',
       '• Arrow keys nudge by a stud (Shift: 10 studs).',
-      '• Drag an empty part of the table to move the view; or use the hand tool, hold Space, drag with the middle mouse button, or use two fingers on the iPad. Scroll or pinch to zoom.',
+      '• Move the view: use the hand tool, hold Space and drag, drag with the middle mouse button, or on the iPad drag empty table or use two fingers. Scroll or pinch to zoom.',
       '• Clicking near a small piece picks the piece, not the plate under it.',
       '• Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) are in the top bar too; each change is one step.',
       'A red outline while dragging means it would overlap something or hang off the table — you can still drop it; it shows in the warnings.',

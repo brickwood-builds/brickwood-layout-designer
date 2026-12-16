@@ -418,3 +418,42 @@ test('pieces come in looking right; tree symbols on several at once; a remembere
   await place('3022', /^Plate 2×2/, 16, 20);
   expect((await objs()).filter((o) => o.name === 'Plate 2×2' && !o.symbol)).toHaveLength(1);
 });
+
+test('a box drawn from empty space picks items off the table, and they move together', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Development' }).click();
+  await ready(page);
+  type O = { project: { objects: { id: string; x: number; y: number }[] }; selection: string[]; view: { x: number; y: number } };
+  const s = async () => (await st(page)) as unknown as O;
+  const search = page.getByPlaceholder(/Search/);
+  for (const [x, y] of [[20, 140], [26, 146]] as const) {
+    await search.fill('3022');
+    await page.getByRole('button', { name: /^Plate 2×2/ }).first().click();
+    const p = await at(page, x, y);
+    await page.mouse.click(p.x, p.y);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  }
+  const off = (await s()).project.objects.filter((o) => o.y >= 130);
+  expect(off).toHaveLength(2);
+  const v0 = (await s()).view;
+  // Drag from empty space (off the table) around both: they're selected and the view stays put.
+  const a = await at(page, 16, 136);
+  const b = await at(page, 31, 151);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+  expect((await s()).view).toEqual(v0);
+  expect([...(await s()).selection].sort()).toEqual(off.map((o) => o.id).sort());
+  // Drag one: both come along.
+  const g = await at(page, 20, 140);
+  const t = await at(page, 30, 140);
+  await page.mouse.move(g.x, g.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y, { steps: 8 });
+  await page.mouse.up();
+  const moved = (await s()).project.objects.filter((o) => off.some((q) => q.id === o.id));
+  for (const o of moved) expect(o.x - off.find((q) => q.id === o.id)!.x).toBe(10);
+});

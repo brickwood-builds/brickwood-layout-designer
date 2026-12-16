@@ -35,12 +35,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     body: [
       '• Add: pick anything in the left column — a module size, a piece, an item — then click (or tap) on the table where you want it. It stays picked, so each click puts down another; pick something else to switch, or press Escape (or Done) to stop. Dragging on the table still moves the view. You can also drag an entry onto the table to drop just one. 8×16 is a 16×8 plate standing upright (it gets an A-xx ID).',
       '• Studs: zoom in and the studs appear on the plates, so you can place things exactly; everything snaps to whole studs.',
-      '• Select: click or tap. Shift-click adds to the selection. A click near a small piece picks the piece, not the plate under it. To pick several, drag a box around them, starting on a plate or anything not selected (with a mouse; Shift-drag starts one on empty table too); it picks what’s fully inside. Dragging on an empty part of the table moves the view.',
+      '• Select: click or tap. Shift-click adds to the selection. A click near a small piece picks the piece, not the plate under it. To pick several, drag a box around them, starting on empty space, a plate or anything not selected (with a mouse); it picks what’s fully inside. Shift-drag adds to what’s selected.',
       '• Move: click it to select it, then drag it (with a mouse, a drag on something not selected draws a box instead; the four-arrow pointer shows when a drag will move). Everything selected moves together and snaps to whole studs (change this with Snap in the ⋯ menu). A red outline while dragging means it would overlap something or hang off the table — you can still drop it.',
       '• Rotate: R (or the Rotate buttons). Several modules rotate together as one block.',
       '• Delete: Delete key or the Delete button. Undo with Ctrl+Z (⌘Z on a Mac) or ↶.',
       '• Details: when something is selected, the right-hand panel shows its ID, name, size, position and notes (with nothing selected it closes, so the table has the room). Type a new value and press Enter. The bar along the bottom always says what a click does right now; Escape always brings you back to Select.',
-      '• Zoom: mouse wheel (or pinch) or the − / Fit / + buttons. Move the view: Pan mode, hold Space and drag, the middle mouse button, or drag with a finger on the iPad.',
+      '• Zoom: mouse wheel (or pinch) or the − / Fit / + buttons. Move the view: Pan mode, hold Space and drag, the middle mouse button, or drag empty table with a finger on the iPad.',
     ],
   },
   {

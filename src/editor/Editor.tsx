@@ -642,7 +642,7 @@ function ToolHint({ store }: { store: EditorStore }) {
             ? editingShape
               ? ['Edit shape', 'Drag a corner to move it · drag a + to add one · double-click a corner to remove it · Esc when done']
               : ['Select', 'Drag what’s selected to move it · Delete removes · R turns · Esc lets go']
-            : ['Select', 'Click to pick something, then drag it to move · drag over things to box them · drag empty table to move the view'];
+            : ['Select', 'Click to pick something, then drag it to move · drag to box several · hold Space and drag to move the view'];
   return (
     <span className="tool-hint" data-testid="tool-hint" title={`${tool}: ${hint}`}>
       <strong>{tool}</strong> <span className="muted">{hint}</span>
